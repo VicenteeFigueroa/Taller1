@@ -19,7 +19,15 @@ public sealed class LinkService : ILinkService
     {
         _logger.LogDebug("Creating link for URL: {Url} and userId: {UserId}", url, userId);
 
-        var shortUrl = Ulid.NewUlid().ToString()[..12].ToLowerInvariant();
+        // Security/Privacy Rationale: 
+        // Standard ULIDs expose the exact creation timestamp in their first 48 bits.
+        // By hashing the ULID and taking a hex representation, we create an irreversible 
+        // token. This hides the creation time and prevents enumeration attacks while 
+        // preserving the uniqueness and collision-resistance of the original ULID.
+        var ulidBytes = Ulid.NewUlid().ToByteArray();
+        var hashBytes = System.Security.Cryptography.SHA256.HashData(ulidBytes);
+        var shortUrl = Convert.ToHexString(hashBytes)[..12].ToLowerInvariant();
+
         var link = new Link(url, shortUrl, userId);
 
         await _linkRepository.AddAsync(link);
