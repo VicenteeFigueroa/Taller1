@@ -69,6 +69,9 @@ builder.Services.AddSingleton<IConfigureOptions<CookieAuthenticationOptions>>(sp
 // Registers the authorization service
 builder.Services.AddAuthorization();
 
+// Registers health checks
+builder.Services.AddHealthChecks();
+
 // Registers repositories and services for dependency injection (scoped lifetime)
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ILinkRepository, LinkRepository>();
@@ -110,6 +113,22 @@ app.MapOpenApi();
 
 // Serves the Scalar interactive API reference UI at /scalar/v1
 app.MapScalarApiReference();
+
+// Expose health check endpoint
+var startTime = DateTimeOffset.UtcNow;
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var response = new
+        {
+            status = report.Status.ToString(),
+            uptime = (DateTimeOffset.UtcNow - startTime).ToString()
+        };
+        await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(response));
+    }
+});
 
 // Maps the redirect endpoint GET /{shortUrl} from Endpoints/UrlRedirectEndpoint.cs
 app.MapUrlRedirect();
